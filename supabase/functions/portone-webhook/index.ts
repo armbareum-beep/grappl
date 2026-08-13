@@ -233,6 +233,28 @@ Deno.serve(async (req) => {
                     recognition_date: new Date().toISOString().split('T')[0]
                 })
 
+                // 4.1 Referral commission on renewal
+                //     commission_scope='recurring' 인플루언서 코드만 갱신 결제에서 다시 적립된다.
+                //     (친구 추천 보상과 first-scope 코드는 RPC 내부에서 걸러진다)
+                try {
+                    const { error: referralError } = await supabaseClient.rpc('process_referral_conversion', {
+                        p_user_id: subscription.user_id,
+                        p_code: null,
+                        p_mode: 'subscription',
+                        p_amount: amountValue,
+                        p_currency: 'KRW',
+                        p_payment_id: paymentId,
+                        p_payment_method: 'portone',
+                        p_is_renewal: true
+                    })
+
+                    if (referralError) {
+                        console.error('Referral processing failed on renewal:', referralError)
+                    }
+                } catch (referralErr) {
+                    console.error('Referral processing threw on renewal:', referralErr)
+                }
+
                 // 5. Schedule NEXT month's payment
                 if (subscription.billing_key) {
                     const nextScheduledId = await scheduleNextPayment(

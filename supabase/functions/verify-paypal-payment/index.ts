@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
             Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
         )
 
-        const { orderID, mode, id, userId } = await req.json()
+        const { orderID, mode, id, userId, referralCode } = await req.json()
 
         console.log(`Verifying PayPal payment: order=${orderID}, mode=${mode}, user=${userId}`)
 
@@ -245,7 +245,38 @@ Deno.serve(async (req) => {
                 target_id: id
             })
 
-        return new Response(JSON.stringify({ success: true }), {
+        // 4. Referral processing
+        //    커미션 원장은 원화 기준으로 통일하기 위해 이 파일의 다른 정산 로직과
+        //    동일한 환산율(1 USD ≒ 1450 KRW)을 사용한다.
+        let referral = null
+        try {
+            const krwAmount = Math.round(parseFloat(amountValue) * 1450)
+
+            const { data: referralResult, error: referralError } = await supabaseClient.rpc(
+                'process_referral_conversion',
+                {
+                    p_user_id: userId,
+                    p_code: referralCode || null,
+                    p_mode: mode,
+                    p_amount: krwAmount,
+                    p_currency: 'KRW',
+                    p_payment_id: `paypal_${orderID}`,
+                    p_payment_method: 'paypal',
+                    p_is_renewal: false
+                }
+            )
+
+            if (referralError) {
+                console.error('Referral processing failed:', referralError)
+            } else {
+                referral = referralResult
+                console.log('Referral result:', JSON.stringify(referralResult))
+            }
+        } catch (referralErr) {
+            console.error('Referral processing threw:', referralErr)
+        }
+
+        return new Response(JSON.stringify({ success: true, referral }), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             status: 200,
         })

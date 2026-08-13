@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
-import { User, Bell, Shield, CreditCard, ChevronRight, Upload as UploadIcon, Check, Settings as SettingsIcon, LogOut, Loader2, AlertTriangle, Calendar, Smartphone, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { User, Bell, Shield, CreditCard, ChevronRight, Upload as UploadIcon, Check, Settings as SettingsIcon, LogOut, Loader2, AlertTriangle, Calendar, Smartphone, RefreshCw, Gift } from 'lucide-react';
 import { updateUserProfile, uploadProfileImage, getCreatorById, updatePassword, getUserSubscription, cancelSubscription, calculateUpgradeProration } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { Button } from '../components/Button';
@@ -622,6 +623,15 @@ export const Settings: React.FC = () => {
                                 {item.label}
                             </button>
                         ))}
+
+                        <Link
+                            to="/invite"
+                            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-medium transition-all duration-200 bg-violet-500/10 text-violet-300 border border-violet-500/20 hover:bg-violet-500/20"
+                        >
+                            <Gift className="w-5 h-5 text-violet-400" />
+                            <span className="flex-1 text-left">친구 초대</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest text-violet-400">1개월</span>
+                        </Link>
                     </nav>
 
                     {/* Content Area */}

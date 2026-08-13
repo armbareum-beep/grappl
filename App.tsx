@@ -19,6 +19,8 @@ import { initCacheMonitoring } from './lib/cache-monitor';
 import { startConnectionKeepalive, stopConnectionKeepalive } from './lib/connection-manager';
 import { clearErrorQueries } from './lib/react-query';
 import { useVisualViewport } from './hooks/useVisualViewport';
+import { captureReferralFromUrl, getStoredReferralCode } from './lib/referral';
+import { attachReferral, logReferralClick } from './lib/api-referral';
 
 // Lazy load essential pages
 const Home = React.lazy(() => import('./pages/Home').then(m => ({ default: m.Home })));
@@ -56,6 +58,7 @@ const FeedbackCenter = React.lazy(() => import('./pages/FeedbackCenter').then(m 
 const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const AdminCourseList = React.lazy(() => import('./pages/admin/AdminCourseList').then(m => ({ default: m.AdminCourseList })));
 const AdminMarketing = React.lazy(() => import('./pages/admin/AdminMarketing').then(m => ({ default: m.AdminMarketing })));
+const AdminReferrals = React.lazy(() => import('./pages/admin/AdminReferrals').then(m => ({ default: m.AdminReferrals })));
 const AdminPayouts = React.lazy(() => import('./pages/admin/AdminPayouts').then(m => ({ default: m.AdminPayouts })));
 const AdminUserList = React.lazy(() => import('./pages/admin/AdminUserList').then(m => ({ default: m.AdminUserList })));
 const AdminUserDetail = React.lazy(() => import('./pages/admin/AdminUserDetail').then(m => ({ default: m.AdminUserDetail })));
@@ -85,6 +88,8 @@ const BecomeCreator = React.lazy(() => import('./pages/BecomeCreator').then(m =>
 const NotFound = React.lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const PaymentComplete = React.lazy(() => import('./pages/PaymentComplete').then(m => ({ default: m.PaymentComplete })));
 const Checkout = React.lazy(() => import('./pages/Checkout').then(m => ({ default: m.Checkout })));
+const ReferralLanding = React.lazy(() => import('./pages/ReferralLanding').then(m => ({ default: m.ReferralLanding })));
+const Invite = React.lazy(() => import('./pages/Invite').then(m => ({ default: m.Invite })));
 const Agora = React.lazy(() => import('./pages/Agora').then(m => ({ default: m.Agora })));
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
 const LandingPageV2 = React.lazy(() => import('./pages/LandingPageV2').then(m => ({ default: m.LandingPageV2 })));
@@ -285,6 +290,44 @@ const CourseRedirect: React.FC = () => {
   return <Navigate to={`/courses/${id}`} replace />;
 };
 
+/**
+ * 레퍼럴 어트리뷰션 핸들러
+ *
+ * 어떤 경로로 들어오든 `?ref=CODE` 파라미터를 잡아 저장하고,
+ * 로그인된 상태라면 계정에 코드를 연결해 결제 시 자동 적용되게 한다.
+ * (`/r/:code` 전용 링크는 ReferralLanding 페이지가 처리한다)
+ */
+const ReferralAttributionHandler: React.FC = () => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  const attachedFor = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (location.pathname.startsWith('/r/')) return;
+
+    const captured = captureReferralFromUrl();
+    if (captured) {
+      logReferralClick(captured, location.pathname);
+    }
+  }, [location.pathname, location.search]);
+
+  React.useEffect(() => {
+    if (loading || !user?.id) return;
+
+    const code = getStoredReferralCode();
+    if (!code) return;
+
+    // 사용자·코드 조합당 한 번만 시도
+    const key = `${user.id}:${code}`;
+    if (attachedFor.current === key) return;
+    attachedFor.current = key;
+
+    attachReferral(code, 'link').catch((err) => console.warn('[referral] attach failed:', err));
+  }, [user?.id, loading]);
+
+  return null;
+};
+
 const App: React.FC = () => {
   // ✅ iOS Safari 키보드 뷰포트 대응 (CSS 변수 --keyboard-height 설정)
   useVisualViewport();
@@ -315,12 +358,19 @@ const App: React.FC = () => {
             <VideoPreloadProvider>
               <GlobalDrillPreloader />
               <OAuthRedirectHandler />
+              <ReferralAttributionHandler />
               <ScrollToRestore />
               <Layout>
                 <React.Suspense fallback={<LoadingScreen />}>
                   <Routes>
                     <Route path="/" element={<RootRedirect />} />
                     <Route path="/v2" element={<LandingPageV2 />} />
+                    <Route path="/r/:code" element={<ReferralLanding />} />
+                    <Route path="/invite" element={
+                      <ProtectedRoute>
+                        <Invite />
+                      </ProtectedRoute>
+                    } />
                     <Route path="/home" element={
                       <ProtectedRoute guestRedirect="/">
                         <Home />
@@ -410,6 +460,7 @@ const App: React.FC = () => {
                     <Route path="/admin/approval" element={<AdminRoute><AdminContentApproval /></AdminRoute>} />
                     <Route path="/admin/creators" element={<AdminRoute><AdminCreatorList /></AdminRoute>} />
                     <Route path="/admin/marketing" element={<AdminRoute><AdminMarketing /></AdminRoute>} />
+                    <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
                     <Route path="/admin/payouts" element={<AdminRoute><AdminPayouts /></AdminRoute>} />
                     <Route path="/admin/users" element={<AdminRoute><AdminUserList /></AdminRoute>} />
                     <Route path="/admin/users/:id" element={<AdminRoute><AdminUserDetail /></AdminRoute>} />

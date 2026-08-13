@@ -10,6 +10,8 @@ import { LoadingScreen } from '../components/LoadingScreen';
 import { ErrorScreen } from '../components/ErrorScreen';
 import { validateCoupon } from '../lib/api';
 import { Button } from '../components/Button';
+import { ReferralCodeInput } from '../components/checkout/ReferralCodeInput';
+import type { ReferralValidation } from '../lib/api-referral';
 import { Ticket, Tag, Check, AlertCircle, ShieldCheck, CreditCard, Globe, ArrowLeft, RefreshCw } from 'lucide-react';
 
 export const Checkout: React.FC = () => {
@@ -49,7 +51,17 @@ export const Checkout: React.FC = () => {
     }>({ courses: [], drills: [], routines: [], sparring: [] });
     const [ownedItemsDiscount, setOwnedItemsDiscount] = useState(0);
 
+    // Referral states (influencer commission / friend invite reward)
+    const [referralCode, setReferralCode] = useState<string | null>(null);
+    const [referralInfo, setReferralInfo] = useState<ReferralValidation | null>(null);
+
     const isYearly = productTitle.includes('(연간)');
+    const isSubscriptionCheckout = type === 'subscription' || type === 'subscription_upgrade';
+
+    const handleReferralChange = React.useCallback((code: string | null, validation: ReferralValidation | null) => {
+        setReferralCode(code);
+        setReferralInfo(validation);
+    }, []);
 
     useEffect(() => {
         if (user) {
@@ -309,6 +321,7 @@ export const Checkout: React.FC = () => {
                         id: id,
                         userId: user!.id,
                         couponCode: appliedCoupon?.code,
+                        referralCode: referralCode,
                         details: details
                     }),
                 }
@@ -509,6 +522,25 @@ export const Checkout: React.FC = () => {
                                     </div>
                                 )}
                             </div>
+
+                            {/* Referral Section */}
+                            <div className="pt-8 mt-8 border-t border-zinc-800">
+                                <ReferralCodeInput
+                                    isSubscription={isSubscriptionCheckout}
+                                    onChange={handleReferralChange}
+                                    disabled={loading}
+                                />
+
+                                {referralInfo?.valid && referralInfo.program === 'friend' && isSubscriptionCheckout && (
+                                    <div className="mt-4 p-4 bg-violet-500/5 border border-violet-500/20 rounded-2xl">
+                                        <p className="text-xs text-violet-300 font-bold leading-relaxed">
+                                            결제가 완료되면 <span className="text-white">나에게 {referralInfo.reward_months ?? 1}개월</span>,{' '}
+                                            <span className="text-white">추천해 준 친구에게 {referralInfo.reward_months ?? 1}개월</span>{' '}
+                                            무료 이용 기간이 자동으로 추가됩니다.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
 
                         {/* Security Badge */}
@@ -689,6 +721,7 @@ export const Checkout: React.FC = () => {
                                                                 id: isUpgrade ? upgradeDetails?.currentSubscription?.id : id,
                                                                 userId: user?.id,
                                                                 couponCode: appliedCoupon?.code,
+                                                                referralCode: referralCode,
                                                                 amount: discountedAmount
                                                             }),
                                                         }

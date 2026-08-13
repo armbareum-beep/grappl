@@ -4,7 +4,7 @@ import {
     Star, BookOpen, Users, Home, Package, DollarSign,
     Dumbbell, Activity, Shield, AlertTriangle, MessageSquare,
     Video, Swords, Bell, Download, TrendingUp,
-    ArrowRight, Map, RefreshCw
+    ArrowRight, Map, RefreshCw, Share2
 } from 'lucide-react';
 import {
     getAdminStats, AdminStats, getAdminChartData,
@@ -203,6 +203,13 @@ export const AdminDashboard: React.FC = () => {
                     icon: Package,
                     bg: "bg-orange-400/10",
                     link: "/admin/marketing"
+                },
+                {
+                    title: "레퍼럴 관리",
+                    desc: "인플루언서 커미션 및 친구추천",
+                    icon: Share2,
+                    bg: "bg-amber-400/10",
+                    link: "/admin/referrals"
                 },
 
                 {

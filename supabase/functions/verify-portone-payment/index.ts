@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
             Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
         )
 
-        const { paymentId, mode, id, userId, billingKey, amount } = await req.json()
+        const { paymentId, mode, id, userId, billingKey, amount, referralCode } = await req.json()
 
         console.log(`Verifying Portone payment: payment=${paymentId}, mode=${mode}, user=${userId}, billingKey=${billingKey ? 'present' : 'missing'}`)
 
@@ -395,7 +395,37 @@ Deno.serve(async (req) => {
                 target_id: id
             })
 
-        return new Response(JSON.stringify({ success: true }), {
+        // 4. Referral processing
+        //    - influencer: 결제 금액의 커미션을 코드 소유자 앞으로 적립
+        //    - friend: 첫 구독 결제면 추천인/피추천인 각각 무료 개월 지급
+        //    레퍼럴 실패가 결제 완료 처리를 되돌리면 안 되므로 예외를 삼킨다.
+        let referral = null
+        try {
+            const { data: referralResult, error: referralError } = await supabaseClient.rpc(
+                'process_referral_conversion',
+                {
+                    p_user_id: userId,
+                    p_code: referralCode || null,
+                    p_mode: mode,
+                    p_amount: amountValue,
+                    p_currency: currencyCode || 'KRW',
+                    p_payment_id: effectivePaymentId,
+                    p_payment_method: 'portone',
+                    p_is_renewal: false
+                }
+            )
+
+            if (referralError) {
+                console.error('Referral processing failed:', referralError)
+            } else {
+                referral = referralResult
+                console.log('Referral result:', JSON.stringify(referralResult))
+            }
+        } catch (referralErr) {
+            console.error('Referral processing threw:', referralErr)
+        }
+
+        return new Response(JSON.stringify({ success: true, referral }), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
             status: 200,
         })
